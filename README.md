@@ -9,7 +9,7 @@ Each quantized model is compared with its 16-bit original on the same, parallel 
 - **Task accuracy and answer flips** on [Belebele](https://huggingface.co/datasets/facebook/belebele): the same 899 reading-comprehension questions in English (`eng_Latn`), Urdu script (`urd_Arab`) and Roman Urdu (`urd_Latn`), and on my [150 Urdu pragmatics items](https://github.com/Ashhar-Hussain/urdu-pragmatics-pilot).
 - **Distribution fidelity** on the 488 Belebele passages: the expected acceptance rate (the share of next-token probability on which the two models agree, that is, 1 minus the total variation distance), top-1 agreement, KL divergence and perplexity.
 
-Models: Qwen2.5-1.5B-Instruct and Qwen2.5-7B-Instruct. Methods: bitsandbytes 8-bit (LLM.int8), NF4 and FP4; HQQ at 4, 3 and 2 bits.
+Models: Qwen2.5-1.5B-Instruct, and Qwen2.5-7B-Instruct on GPUs with more than 39 GB (Qwen2.5-3B-Instruct otherwise). Methods: bitsandbytes 8-bit (LLM.int8), NF4 and FP4; HQQ at 4, 3 and 2 bits.
 
 ## Results
 
@@ -17,7 +17,7 @@ Running; this section will hold the tables and figures.
 
 ## Run it
 
-Open the [notebook](notebooks/urdu_quant_fidelity.ipynb) with the Colab badge, choose a GPU with 40 GB or more, and run all cells. It downloads Belebele from the Hugging Face Hub and the pragmatics items from GitHub.
+Open the [notebook](notebooks/urdu_quant_fidelity.ipynb) with the Colab badge, choose a GPU runtime (24 GB or more), and run all cells. It downloads Belebele from the Hugging Face Hub and the pragmatics items from GitHub.
 
 ## Data and licences
 
