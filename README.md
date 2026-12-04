@@ -44,7 +44,13 @@ Accuracy change in points, with the share of answers that changed in brackets:
 
 ## Run it
 
-Open the [notebook](notebooks/urdu_quant_fidelity.ipynb) with the Colab badge, choose a GPU runtime (24 GB or more), and run all cells. It downloads Belebele from the Hugging Face Hub and the pragmatics items from GitHub.
+The [notebook](notebooks/urdu_quant_fidelity.ipynb) in this repository includes the outputs of the run reported above. To rerun it, open it with the Colab badge, choose a GPU runtime (24 GB or more), and run all cells. It downloads Belebele from the Hugging Face Hub and the pragmatics items from GitHub.
+
+## Related studies
+
+- [urdu-cultural-bias-small-llms](https://github.com/Ashhar-Hussain/urdu-cultural-bias-small-llms) and [urdu-pragmatics-pilot](https://github.com/Ashhar-Hussain/urdu-pragmatics-pilot): how small LLMs handle Urdu culture and meaning
+- [ami-edge-shift](https://github.com/Ashhar-Hussain/ami-edge-shift): the same compression question for insect camera traps in new regions
+- [intent-routing-llm](https://github.com/Ashhar-Hussain/intent-routing-llm): small models versus LLMs under noisy text
 
 ## Data and licences
 
