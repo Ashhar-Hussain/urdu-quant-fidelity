@@ -1,0 +1,115 @@
+{
+ "n_passages": 488,
+ "tokenizers": {
+  "Qwen2.5": {
+   "source": "Qwen/Qwen2.5-0.5B",
+   "vocab_size": 151665,
+   "mean_tokens_eng_Latn": 98.80942622950819,
+   "mean_tokens_urd_Arab": 316.219262295082,
+   "mean_tokens_urd_Latn": 214.9077868852459,
+   "ratio_urd_Arab_to_eng": 3.200294489723968,
+   "ratio_urd_Latn_to_eng": 2.1749725212053344,
+   "mean_passage_ratio_urd_Arab_to_eng": 3.5831118541077065,
+   "mean_passage_ratio_urd_Latn_to_eng": 2.196010017840827
+  },
+  "Qwen3": {
+   "source": "Qwen/Qwen3-0.6B-Base",
+   "vocab_size": 151669,
+   "mean_tokens_eng_Latn": 98.80942622950819,
+   "mean_tokens_urd_Arab": 316.219262295082,
+   "mean_tokens_urd_Latn": 214.9077868852459,
+   "ratio_urd_Arab_to_eng": 3.200294489723968,
+   "ratio_urd_Latn_to_eng": 2.1749725212053344,
+   "mean_passage_ratio_urd_Arab_to_eng": 3.5831118541077065,
+   "mean_passage_ratio_urd_Latn_to_eng": 2.196010017840827
+  },
+  "Qwen3.5": {
+   "source": "Qwen/Qwen3.5-0.8B-Base",
+   "vocab_size": 248077,
+   "mean_tokens_eng_Latn": 98.4610655737705,
+   "mean_tokens_urd_Arab": 196.36680327868854,
+   "mean_tokens_urd_Latn": 201.86680327868854,
+   "ratio_urd_Arab_to_eng": 1.9943599242440009,
+   "ratio_urd_Latn_to_eng": 2.0502195675248185,
+   "mean_passage_ratio_urd_Arab_to_eng": 2.2321860702978684,
+   "mean_passage_ratio_urd_Latn_to_eng": 2.0691758976235888
+  },
+  "Phi-4-mini": {
+   "source": "microsoft/Phi-4-mini-instruct",
+   "vocab_size": 200029,
+   "mean_tokens_eng_Latn": 96.15163934426229,
+   "mean_tokens_urd_Arab": 160.01639344262296,
+   "mean_tokens_urd_Latn": 183.40368852459017,
+   "ratio_urd_Arab_to_eng": 1.6642086867567454,
+   "ratio_urd_Latn_to_eng": 1.9074421380162825,
+   "mean_passage_ratio_urd_Arab_to_eng": 1.8551541357938743,
+   "mean_passage_ratio_urd_Latn_to_eng": 1.921058580262779
+  },
+  "gpt-oss (o200k)": {
+   "source": "openai/gpt-oss-20b",
+   "vocab_size": 200019,
+   "mean_tokens_eng_Latn": 96.15163934426229,
+   "mean_tokens_urd_Arab": 160.01639344262296,
+   "mean_tokens_urd_Latn": 183.40368852459017,
+   "ratio_urd_Arab_to_eng": 1.6642086867567454,
+   "ratio_urd_Latn_to_eng": 1.9074421380162825,
+   "mean_passage_ratio_urd_Arab_to_eng": 1.8551541357938743,
+   "mean_passage_ratio_urd_Latn_to_eng": 1.921058580262779
+  },
+  "DeepSeek-V3": {
+   "source": "deepseek-ai/DeepSeek-V3",
+   "vocab_size": 128815,
+   "mean_tokens_eng_Latn": 96.72950819672131,
+   "mean_tokens_urd_Arab": 231.42008196721312,
+   "mean_tokens_urd_Latn": 209.68852459016392,
+   "ratio_urd_Arab_to_eng": 2.3924455554614017,
+   "ratio_urd_Latn_to_eng": 2.167782391322769,
+   "mean_passage_ratio_urd_Arab_to_eng": 2.6716026320882893,
+   "mean_passage_ratio_urd_Latn_to_eng": 2.184563772377248
+  },
+  "BLOOM": {
+   "source": "bigscience/bloom",
+   "vocab_size": 250680,
+   "mean_tokens_eng_Latn": 98.01229508196721,
+   "mean_tokens_urd_Arab": 133.7295081967213,
+   "mean_tokens_urd_Latn": 196.327868852459,
+   "ratio_urd_Arab_to_eng": 1.3644156387204682,
+   "ratio_urd_Latn_to_eng": 2.0030942922851764,
+   "mean_passage_ratio_urd_Arab_to_eng": 1.5239304755782426,
+   "mean_passage_ratio_urd_Latn_to_eng": 2.0150939952202633
+  },
+  "Llama 3 (mirror)": {
+   "source": "unsloth/Llama-3.2-1B",
+   "vocab_size": 128256,
+   "mean_tokens_eng_Latn": 97.09631147540983,
+   "mean_tokens_urd_Arab": 301.33196721311475,
+   "mean_tokens_urd_Latn": 208.68237704918033,
+   "ratio_urd_Arab_to_eng": 3.1034337209547727,
+   "ratio_urd_Latn_to_eng": 2.14923073676213,
+   "mean_passage_ratio_urd_Arab_to_eng": 3.468486298393421,
+   "mean_passage_ratio_urd_Latn_to_eng": 2.1658122991271487
+  },
+  "Gemma 3 (mirror)": {
+   "source": "unsloth/gemma-3-1b-it",
+   "vocab_size": 262145,
+   "mean_tokens_eng_Latn": 97.27663934426229,
+   "mean_tokens_urd_Arab": 148.8872950819672,
+   "mean_tokens_urd_Latn": 182.7110655737705,
+   "ratio_urd_Arab_to_eng": 1.5305554970402984,
+   "ratio_urd_Latn_to_eng": 1.8782625181689876,
+   "mean_passage_ratio_urd_Arab_to_eng": 1.7062905107830213,
+   "mean_passage_ratio_urd_Latn_to_eng": 1.894592764913687
+  },
+  "Mistral Nemo (mirror)": {
+   "source": "unsloth/Mistral-Nemo-Base-2407",
+   "vocab_size": 131072,
+   "mean_tokens_eng_Latn": 99.63729508196721,
+   "mean_tokens_urd_Arab": 176.17008196721312,
+   "mean_tokens_urd_Latn": 204.50409836065575,
+   "ratio_urd_Arab_to_eng": 1.7681138555827491,
+   "ratio_urd_Latn_to_eng": 2.052485449272978,
+   "mean_passage_ratio_urd_Arab_to_eng": 1.9741834722837674,
+   "mean_passage_ratio_urd_Latn_to_eng": 2.0708143054116137
+  }
+ }
+}

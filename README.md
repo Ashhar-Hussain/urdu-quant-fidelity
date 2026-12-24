@@ -36,6 +36,20 @@ Accuracy change in points, with the share of answers that changed in brackets:
 | Qwen2.5-3B | NF4 (4-bit) | 2.01 GB | -3.1 (7.0%) | -6.2 (32.2%) | -3.8 (38.6%) | -2.7 (18.7%) |
 | Qwen2.5-3B | FP4 (4-bit) | 2.01 GB | -7.1 (15.8%) | -15.0 (51.2%) | -10.3 (61.2%) | -17.3 (41.3%) |
 
+## Part 2: the key-value cache, where Urdu pays twice
+
+A language model keeps a key-value (KV) cache of everything it has read, and serving systems now store that cache in 8, 4 or even 2 bits to save memory. Urdu pays twice here: it needs more tokens for the same text, so its cache is larger, and each cached token may tolerate less rounding. Part 2 measures both on CPU with small open models; the scripts are in [`kv/`](kv).
+
+### How many more tokens does Urdu cost?
+
+![Tokens for the same passages relative to English, by tokenizer](assets/tokenizer_tax.png)
+
+Over Belebele's 488 parallel passages, Urdu script costs 1.4 (BLOOM) to 3.2 (Qwen2.5 and Qwen3) times as many tokens as English, and Roman Urdu about twice as many with every tokenizer (1.9 to 2.2). Newer tokenizers cut the cost of Urdu script (Qwen3.5: 2.0 times, against 3.2 for Qwen2.5) but not of Roman Urdu, which now costs more than Urdu script in five of the eight distinct tokenizers. Tokens are what a user waits for, pays for and stores: for Qwen2.5-0.5B, a Belebele question with its passage needs about 1.9 MB of 16-bit KV cache in English, 5.5 MB in Urdu script and 3.8 MB in Roman Urdu. Numbers: [`results/kv/tokenizer_tax.json`](results/kv/tokenizer_tax.json) (`python kv/tokenizer_tax.py`). Llama 3, Gemma 3 and Mistral Nemo tokenizers were read from public copies of the models (unsloth), which carry the same tokenizer files.
+
+### Does a low-precision KV cache change Urdu answers more?
+
+Running on CPU (Qwen2.5-0.5B, 300 questions in each language, cache at 8, 4, 3 and 2 bits); the results will be added here. Method: the prompt runs once in full precision except its last token; its cache is then stored at the setting under test, and the last token reads the answer letter from that stored cache, as every token generated after a cached prompt does. Each setting is compared with the unquantized cache on the same question, and questions are also compared at equal model confidence, the check that Part 1 left open.
+
 ## Limitations
 
 - Both models are far less accurate in Urdu, and Roman Urdu on the 1.5B model is close to the 25% chance level. Less confident answers flip more easily, so part of the gap may come from lower confidence rather than from Urdu itself; a comparison on confidence-matched questions is the next step.
