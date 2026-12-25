@@ -9,6 +9,7 @@ distribution and top-1 agreement over the whole vocabulary.
 
 Results are appended to a JSONL file one item at a time, so an interrupted run resumes where it
 stopped. Run: python kv/kv_urdu.py --model Qwen/Qwen2.5-0.5B --n 300 --out results/kv/qwen2.5-0.5b_kv.jsonl
+(add --dtype bfloat16 for 16-bit weights and activations, as serving systems run larger models)
 """
 import argparse, copy, json, math, os, random, time
 
@@ -48,12 +49,17 @@ def prompt(r):
 
 
 def fake_quant(x, bits, dim):
-    """Asymmetric uniform quantization with min and max taken along `dim`; returns dequantized values."""
+    """Asymmetric uniform quantization with min and max taken along `dim`; returns dequantized values.
+
+    The rounding is done in 32-bit floats whatever the cache's own type, so a 16-bit cache only adds
+    its usual rounding when the result is stored back."""
+    dtype = x.dtype
+    x = x.float()
     mn = x.amin(dim=dim, keepdim=True)
     mx = x.amax(dim=dim, keepdim=True)
     levels = 2 ** bits - 1
     scale = (mx - mn).clamp(min=1e-8) / levels
-    return torch.round((x - mn) / scale).clamp(0, levels) * scale + mn
+    return (torch.round((x - mn) / scale).clamp(0, levels) * scale + mn).to(dtype)
 
 
 def quant_per_token(x, bits, group):
@@ -103,6 +109,8 @@ def main():
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--out', default=None)
     ap.add_argument('--threads', type=int, default=2)
+    ap.add_argument('--dtype', default='float32', choices=['float32', 'bfloat16'],
+                    help='weights and activations; bfloat16 is what serving systems run (the logits are always computed in 32 bits)')
     args = ap.parse_args()
     torch.set_num_threads(args.threads)
     name = os.path.basename(args.model.rstrip('/'))
@@ -122,7 +130,8 @@ def main():
     print(f'{len(done)} items already done', flush=True)
 
     tok = AutoTokenizer.from_pretrained(args.model)
-    model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float32).eval()
+    model = AutoModelForCausalLM.from_pretrained(args.model, dtype=getattr(torch, args.dtype)).eval()
+    head = model.lm_head.weight.float()  # 32-bit logits: 16-bit logits are too coarse to rank four letters
     letters = [tok(' ' + c, add_special_tokens=False)['input_ids'] for c in 'ABCD']
     assert all(len(x) == 1 for x in letters), letters
     letters = [x[0] for x in letters]
@@ -138,12 +147,12 @@ def main():
                     continue
                 r = data[lang][i]
                 ids = tok(prompt(r), return_tensors='pt')['input_ids']
-                pre = model(ids[:, :-1], use_cache=True, logits_to_keep=1)
-                cache = pre.past_key_values
+                cache = model.model(ids[:, :-1], use_cache=True).past_key_values
                 res, fp_logp = {}, None
                 for cname, cfg in CONFIGS.items():
                     c = quantized_copy(cache, cfg)
-                    logits = model(ids[:, -1:], past_key_values=c, use_cache=True).logits[0, -1].float()
+                    hidden = model.model(ids[:, -1:], past_key_values=c, use_cache=True).last_hidden_state[0, -1]
+                    logits = F.linear(hidden.float(), head)
                     logp = F.log_softmax(logits, -1)
                     p4 = F.softmax(logits[letters], -1)
                     entry = {'pred': int(p4.argmax()), 'p4': [round(float(v), 5) for v in p4]}
@@ -155,7 +164,7 @@ def main():
                         entry['top1_same'] = bool(int(logp.argmax()) == res['fp']['top1'])
                         entry['tv'] = float(0.5 * (fp_logp.exp() - logp.exp()).abs().sum())
                     res[cname] = entry
-                rec = {'lang': lang, 'i': i, 'n_tokens': int(ids.shape[1]),
+                rec = {'lang': lang, 'i': i, 'n_tokens': int(ids.shape[1]), 'dtype': args.dtype,
                        'kv_bytes_fp16': int(ids.shape[1]) * kv_bytes_per_token_fp16,
                        'correct': int(r['correct_answer_num']) - 1, 'res': res}
                 f.write(json.dumps(rec) + '\n'); f.flush()

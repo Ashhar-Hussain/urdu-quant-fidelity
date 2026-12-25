@@ -48,17 +48,55 @@ Over Belebele's 488 parallel passages, Urdu script costs 1.4 (BLOOM) to 3.2 (Qwe
 
 ### Does a low-precision KV cache change Urdu answers more?
 
-Running on CPU (Qwen2.5-0.5B, 300 questions in each language, cache at 8, 4, 3 and 2 bits); the results will be added here. Method: the prompt runs once in full precision except its last token; its cache is then stored at the setting under test, and the last token reads the answer letter from that stored cache, as every token generated after a cached prompt does. Each setting is compared with the unquantized cache on the same question, and questions are also compared at equal model confidence, the check that Part 1 left open.
+Method: the prompt runs once except its last token; its cache is then stored at the setting under test, and the last token reads the answer letter from that stored cache, as every token generated after a cached prompt does. Six settings: 8, 4, 3 and 2 bits with one scale per token, and 4 and 2 bits KIVI-style (keys scaled per channel over blocks of 32 tokens, values per token in groups of 32 channels, the latest 32 tokens kept in full precision). Each setting is compared with the unquantized cache on the same question.
+
+First model: Qwen2.5-0.5B, in 32 bits on CPU, on the same 300 Belebele questions in each language.
+
+![Changed answers before and after removing the letter habit, and odds at equal margin](assets/kv_cache_qwen2.5-0.5b.png)
+
+**1. At first sight, the cache spares Urdu.** A 4-bit cache with one scale per token changes 41.3% of the English answers (accuracy 46.3% to 37.0%, McNemar p = 0.002) but only 12.3% of the Urdu-script answers and 29.0% of the Roman Urdu ones.
+
+**2. That is because this model does not read Urdu.** It answers "A" to 96% of the Urdu-script questions and 88% of the Roman Urdu ones (33% in English), and it scores 20.0% and 22.3%, at or below the 25% chance level. Taking the passage out of the prompt cuts its English accuracy from 46.3% to 30.0% but leaves Urdu where it was (20.0% to 19.7% in Urdu script, 22.3% to 22.0% in Roman Urdu). An answer that is "A" whatever the question says leaves a noisy cache little to change.
+
+**3. Without that habit, Urdu answers change more often.** Dividing each letter's probability by its average for that language and setting (leaving the question itself out of the average) spreads the answers over all four letters. Then an 8-bit cache changes 2.7% of the English answers, 9.3% of the Urdu-script answers and 12.3% of the Roman Urdu ones, and a 2-bit KIVI-style cache 21.3%, 39.7% and 34.7%.
+
+**4. At the same margin, the gap goes away.** Without the habit, the model is barely decided in Urdu: its chosen letter leads the next one by a median of 0.04 in Urdu script and 0.035 in Roman Urdu, against 0.16 in English. Comparing questions within five bins of this margin, no setting gives Urdu answers higher odds of changing than English ones (odds ratios 0.54 to 1.16, and no interval lies wholly above 1), although at 8 bits and 4-bit KIVI-style, where few answers change, the intervals are wide. For this model, Urdu answers are more fragile only because the model is less sure of them. This is the confidence check that Part 1 left open, done here for the cache.
+
+**5. Per-channel keys make 4 bits almost free.** The 4-bit KIVI-style cache changes 1.7% to 7.3% of the answers (after removing the habit) and moves accuracy by less than half a point in every language, while the 4-bit cache with one scale per token changes 40.0% to 54.7%.
+
+Answers changed as the model gives them / after removing the letter habit, and the odds of a changed answer in Urdu against English at equal margin (95% bootstrap interval over questions):
+
+| Cache setting | English | Urdu script | Roman Urdu | Odds ratio, Urdu script | Odds ratio, Roman Urdu |
+| --- | --- | --- | --- | --- | --- |
+| 8-bit per token | 3.3% / 2.7% | 1.3% / 9.3% | 2.0% / 12.3% | 0.92 (0.41 to 2.74) | 1.04 (0.41 to 3.00) |
+| 4-bit KIVI-style | 3.0% / 1.7% | 1.0% / 7.3% | 3.7% / 6.0% | 1.16 (0.45 to 5.54) | 0.73 (0.24 to 3.61) |
+| 2-bit KIVI-style | 22.7% / 21.3% | 6.7% / 39.7% | 13.3% / 34.7% | 0.96 (0.62 to 1.54) | 0.54 (0.32 to 0.87) |
+| 4-bit per token | 41.3% / 40.0% | 12.3% / 43.7% | 29.0% / 54.7% | 0.61 (0.40 to 0.93) | 1.08 (0.72 to 1.65) |
+| 3-bit per token | 58.3% / 60.3% | 24.3% / 63.7% | 38.7% / 62.7% | 0.84 (0.56 to 1.29) | 0.80 (0.53 to 1.18) |
+| 2-bit per token | 72.7% / 75.3% | 21.0% / 70.0% | 44.0% / 75.7% | 0.83 (0.52 to 1.32) | 0.89 (0.57 to 1.37) |
+
+**What this means.** A low-bit cache can look harmless in a language only because the model is not reading that language. Before calling a cache setting safe for Urdu, check that the model answers Urdu questions above chance, and compare answers at equal confidence. Numbers: [`results/kv/`](results/kv) (`kv/analyze.py`, `kv/analyze_passage.py`, `kv/analyze_calibrated.py`; figure: `kv/plot_kv_habit.py`).
+
+**Running now:** the same questions on Qwen2.5-1.5B (its instruct version scored 47% in Urdu script in Part 1) and Qwen3-1.7B-Base, in 16-bit (bfloat16) weights on CPU, to test this on models that read Urdu.
 
 ## Limitations
 
-- Both models are far less accurate in Urdu, and Roman Urdu on the 1.5B model is close to the 25% chance level. Less confident answers flip more easily, so part of the gap may come from lower confidence rather than from Urdu itself; a comparison on confidence-matched questions is the next step.
+- Both models are far less accurate in Urdu, and Roman Urdu on the 1.5B model is close to the 25% chance level. Less confident answers flip more easily, so part of the gap may come from lower confidence rather than from Urdu itself. Part 1 kept only totals per format, so this needs a rerun with answers saved per question; for the KV cache, Part 2 makes the comparison at equal margin.
+- The KV-cache results so far come from one 0.5B model that barely reads Urdu; its Urdu answers after removing the letter habit are close to guesses (28.7% correct in both Urdu forms).
 - HQQ did not run: the installed transformers version (v5) reports that HQQ "is not available yet" through its quantization config. The results cover the three bitsandbytes formats only.
 - Two small models and one prompt format; the 7B model needs a GPU with more than 39 GB.
 
 ## Run it
 
 The [notebook](notebooks/urdu_quant_fidelity.ipynb) in this repository includes the outputs of the run reported above. To rerun it, open it with the Colab badge, choose a GPU runtime (24 GB or more), and run all cells. It downloads Belebele from the Hugging Face Hub and the pragmatics items from GitHub.
+
+Part 2 runs on an ordinary CPU (`pip install torch transformers datasets matplotlib`). Each script saves one line per question, so a stopped run carries on where it left off:
+
+```bash
+python kv/kv_urdu.py --model Qwen/Qwen2.5-0.5B --n 300 --out results/kv/qwen2.5-0.5b_kv.jsonl
+python kv/passage_check.py --model Qwen/Qwen2.5-0.5B --n 300 --out results/kv/qwen2.5-0.5b_nopassage.jsonl
+python kv/analyze_calibrated.py results/kv/qwen2.5-0.5b_kv.jsonl --out results/kv/qwen2.5-0.5b_calibrated_summary.json
+```
 
 ## Related studies
 
