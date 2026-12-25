@@ -1,0 +1,46 @@
+{
+ "setups": [
+  "bfloat16_eager",
+  "bfloat16_sdpa"
+ ],
+ "pairs": {
+  "bfloat16_eager_vs_bfloat16_sdpa": {
+   "eng_Latn": {
+    "n": 100,
+    "answers_differ": 0.1,
+    "accuracy": {
+     "bfloat16_eager": 0.71,
+     "bfloat16_sdpa": 0.71
+    },
+    "median_margin_all": 0.43000999999999995,
+    "median_margin_differing": 0.118815,
+    "max_margin_differing": 0.34867000000000004,
+    "median_max_abs_dp": 0.06599
+   },
+   "urd_Arab": {
+    "n": 100,
+    "answers_differ": 0.21,
+    "accuracy": {
+     "bfloat16_eager": 0.44,
+     "bfloat16_sdpa": 0.46
+    },
+    "median_margin_all": 0.125595,
+    "median_margin_differing": 0.07522999999999996,
+    "max_margin_differing": 0.23676000000000003,
+    "median_max_abs_dp": 0.06299000000000002
+   },
+   "urd_Latn": {
+    "n": 100,
+    "answers_differ": 0.35,
+    "accuracy": {
+     "bfloat16_eager": 0.41,
+     "bfloat16_sdpa": 0.39
+    },
+    "median_margin_all": 0.15135500000000002,
+    "median_margin_differing": 0.055889999999999995,
+    "max_margin_differing": 0.4283199999999999,
+    "median_max_abs_dp": 0.10903500000000002
+   }
+  }
+ }
+}
