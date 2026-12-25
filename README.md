@@ -87,7 +87,7 @@ It scores 75.3% in English, 52.0% in Urdu script and 33.7% in Roman Urdu; withou
 
 **6. At 2 bits, five times as many Urdu answers change, again without showing in accuracy:** 2.7% in English against 14.7% in Urdu script and 13.0% in Roman Urdu, with accuracy within 2.3 points (English +0.7, Urdu script -2.3, Roman Urdu +1.3). At equal margin the odds ratios are 1.94 (0.93 to 4.87) and 1.49 (0.68 to 4.45): higher than in the 1.5B model, but the intervals still include 1.
 
-**7. Here one scale per token at 4 bits hits Urdu script much harder.** It costs English 7.7 points (75.3% to 67.7%) but Urdu script 23.3 points (52.0% to 28.7%), and at equal margin an Urdu-script answer is about twice as likely to change as an English one (odds ratio 1.99, 1.34 to 3.03). This is not a difference in outlier keys: the range of a token's keys is about 37 times its typical size in all three languages. Nor is it length alone, since Roman Urdu prompts are twice as long as English ones and Roman Urdu answers are less likely to change at equal margin (0.50, 0.31 to 0.78). Why Urdu script is hit harder is still open.
+**7. Here one scale per token at 4 bits hits Urdu script much harder.** It costs English 7.7 points (75.3% to 67.7%) but Urdu script 23.3 points (52.0% to 28.7%), and at equal margin the odds that an Urdu-script answer changes are about twice those for English (odds ratio 1.99, 1.34 to 3.03). This is not a difference in outlier keys: the range of a token's keys is about 37 times its typical size in all three languages. Nor is it length alone, since Roman Urdu prompts are twice as long as English ones and Roman Urdu answers are less likely to change at equal margin (0.50, 0.31 to 0.78). Why Urdu script is hit harder is still open.
 
 | Cache setting | English | Urdu script | Roman Urdu | Odds ratio, Urdu script | Odds ratio, Roman Urdu |
 | --- | --- | --- | --- | --- | --- |
@@ -126,6 +126,16 @@ Answers changed as the model gives them / after removing the letter habit, and t
 | 2-bit per token | 72.7% / 75.3% | 21.0% / 70.0% | 44.0% / 75.7% | 0.83 (0.52 to 1.32) | 0.89 (0.57 to 1.37) |
 
 **What this means.** For Urdu, an 8-bit cache or a 4-bit KIVI-style cache kept the answers in both models that read Urdu. A 2-bit cache changed three to five times as many Urdu answers as English ones without showing in accuracy, so accuracy alone cannot certify it. One scale per token at 4 bits or below should not be used, and on Qwen3-1.7B it cost Urdu script three times the accuracy it cost English. And a low-bit cache can look harmless in a language only because the model is not reading that language: before calling a setting safe for Urdu, check that the model answers Urdu questions above chance, and compare answers at equal confidence. Numbers: [`results/kv/`](results/kv) (`kv/analyze.py`, `kv/analyze_passage.py`, `kv/analyze_calibrated.py`; figures: `kv/plot_kv_margin.py`, `kv/plot_kv_habit.py`).
+
+## Prior work
+
+- **Flips.** Dutta et al. ([Accuracy is Not All You Need](https://arxiv.org/abs/2407.09141), NeurIPS 2024) showed that compressed LLMs can keep benchmark accuracy within about 2 points while changing many more answers, and proposed flips and KL divergence as distance metrics. Both parts here use the same idea, measured separately for each language.
+- **Quantization across languages.** Marchisio et al. ([How Does Quantization Affect Multilingual LLMs?](https://aclanthology.org/2024.findings-emnlp.935/), Findings of EMNLP 2024) found that non-Latin-script languages suffer most and that automatic metrics underestimate the harm human raters see. Part 1 points the same way for Urdu script, with smaller open models, and adds Roman Urdu: the same language in Latin letters.
+- **KV-cache quantization.** KIVI (Liu et al., ICML 2024) and KVQuant (Hooper et al., NeurIPS 2024) quantize keys per channel because a few key channels hold very large values. The key check in Part 2 finds these outlier channels in all three languages.
+- **KV-cache eviction and languages.** Simbalista ([A Multilingual Audit of Numeric Retrieval Failures Under KV-Cache Eviction](https://neurips.cc/virtual/2026/173796), NeurIPS 2026 Workshop on Long-Context Foundation Models) audits KNorm, SnapKV and StreamingLLM on two 7-8B models in seven languages. Chen et al. ([The Pitfalls of KV Cache Compression](https://aclanthology.org/2026.acl-long.1926/), ACL 2026) show that eviction can make a model drop some instructions in multi-instruction prompts.
+- **Token cost.** Petrov et al. (NeurIPS 2023) and Ahia et al. (EMNLP 2023) showed that tokenizers charge some languages several times more tokens for the same text. The token counts in Part 2 measure this for Urdu script and Roman Urdu, and turn it into cache memory.
+
+What is different here: one set of questions in English, Urdu script and Roman Urdu; answer-level changes for both the weights and the cache; and checks that separate a language effect from lower confidence and from a habit of answering one letter (comparison at equal margin, the same questions without the passage, and calibrated letter probabilities).
 
 ## Limitations
 
