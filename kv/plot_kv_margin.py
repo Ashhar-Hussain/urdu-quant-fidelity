@@ -47,9 +47,18 @@ ax = axes[1]
 ax.axhline(1, color=MUTED, lw=1, zorder=1)
 for k, (lg, name, color) in enumerate(LANGS[1:]):
     pos = x + (k - 0.5) * 0.22
-    orr = np.array([L[lg]["configs"][c]["mh_or_margin_matched"] for c, _ in CFGS])
-    lo = np.array([L[lg]["configs"][c]["mh_or_ci"][0] for c, _ in CFGS])
-    hi = np.array([L[lg]["configs"][c]["mh_or_ci"][1] for c, _ in CFGS])
+    def val(c, key, i=None):
+        v = L[lg]["configs"][c][key] if i is None else L[lg]["configs"][c][key][i]
+        return np.nan if v is None else v
+    orr = np.array([val(c, "mh_or_margin_matched") for c, _ in CFGS], dtype=float)
+    lo = np.array([val(c, "mh_or_ci", 0) for c, _ in CFGS], dtype=float)
+    hi = np.array([val(c, "mh_or_ci", 1) for c, _ in CFGS], dtype=float)
+    lo = np.where(np.isnan(lo), orr, lo)
+    hi = np.where(np.isnan(hi), orr, hi)
+    for j, (c, _) in enumerate(CFGS):   # no English answer changed: the odds ratio is not defined
+        if np.isnan(orr[j]) and k == 0:
+            ax.text(x[j], 1.0, "no English\nchange", ha="center", va="center", fontsize=8, color=MUTED, zorder=4,
+                    bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none"))
     ax.errorbar(pos, orr, yerr=[orr - lo, hi - orr], fmt="o", ms=7, color=color, ecolor=color,
                 elinewidth=2, capsize=0, label=f"{name} vs English", zorder=3,
                 markeredgecolor="white", markeredgewidth=1.5)

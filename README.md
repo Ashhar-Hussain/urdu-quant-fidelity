@@ -50,7 +50,7 @@ Over Belebele's 488 parallel passages, Urdu script costs 1.4 (BLOOM) to 3.2 (Qwe
 
 Method: the prompt runs once except its last token; its cache is then stored at the setting under test, and the last token reads the answer letter from that stored cache, as every token generated after a cached prompt does. Six settings: 8, 4, 3 and 2 bits with one scale per token, and 4 and 2 bits KIVI-style (keys scaled per channel over blocks of 32 tokens, values per token in groups of 32 channels, the latest 32 tokens kept in full precision). Each setting is compared with the unquantized cache on the same question.
 
-Two models so far, on CPU, each on the same 300 Belebele questions in every language: Qwen2.5-1.5B in 16 bits (bfloat16, as servers run it), which reads Urdu, and Qwen2.5-0.5B in 32 bits, which does not. For the 1.5B model, the cache for one question takes 4.5 MB in English, 13.0 MB in Urdu script and 9.2 MB in Roman Urdu.
+Three models, on CPU, each on the same 300 Belebele questions in every language: Qwen2.5-1.5B and Qwen3-1.7B-Base in 16 bits (bfloat16, as servers run them), which read Urdu, and Qwen2.5-0.5B in 32 bits, which does not. For the 1.5B model, the cache for one question takes 4.5 MB in English, 13.0 MB in Urdu script and 9.2 MB in Roman Urdu; for Qwen3-1.7B, which keeps four times as many key-value heads, 18.1, 51.9 and 36.6 MB.
 
 #### A model that reads Urdu: Qwen2.5-1.5B
 
@@ -77,19 +77,42 @@ Answers changed (accuracy change in points), and the odds of a changed answer in
 | 3-bit per token | 50.7% (-27.0) | 56.0% (-11.0) | 60.0% (-9.3) | 1.35 (0.93 to 1.94) | 1.26 (0.83 to 1.89) |
 | 2-bit per token | 70.0% (-43.3) | 65.7% (-15.3) | 76.3% (-8.3) | 1.32 (0.89 to 1.96) | 1.90 (1.27 to 2.86) |
 
+#### A second model that reads Urdu: Qwen3-1.7B-Base
+
+![Answers changed by each cache setting, and odds at equal margin, for Qwen3-1.7B-Base](assets/kv_cache_qwen3-1.7b-base.png)
+
+It scores 75.3% in English, 52.0% in Urdu script and 33.7% in Roman Urdu; without the passages, 48.3%, 29.7% and 27.7%.
+
+**5. The safe settings stay safe.** The 8-bit cache changes 0.3%, 2.3% and 1.3% of the answers, and 4-bit KIVI-style 1.0%, 2.7% and 2.7%, with accuracy within one point.
+
+**6. At 2 bits, five times as many Urdu answers change, again without showing in accuracy:** 2.7% in English against 14.7% in Urdu script and 13.0% in Roman Urdu, with accuracy within 2.3 points (English +0.7, Urdu script -2.3, Roman Urdu +1.3). At equal margin the odds ratios are 1.94 (0.93 to 4.87) and 1.49 (0.68 to 4.45): higher than in the 1.5B model, but the intervals still include 1.
+
+**7. Here one scale per token at 4 bits hits Urdu script much harder.** It costs English 7.7 points (75.3% to 67.7%) but Urdu script 23.3 points (52.0% to 28.7%), and at equal margin an Urdu-script answer is about twice as likely to change as an English one (odds ratio 1.99, 1.34 to 3.03). This is not a difference in outlier keys: the range of a token's keys is about 37 times its typical size in all three languages. Nor is it length alone, since Roman Urdu prompts are twice as long as English ones and Roman Urdu answers are less likely to change at equal margin (0.50, 0.31 to 0.78). Why Urdu script is hit harder is still open.
+
+| Cache setting | English | Urdu script | Roman Urdu | Odds ratio, Urdu script | Odds ratio, Roman Urdu |
+| --- | --- | --- | --- | --- | --- |
+| 8-bit per token | 0.3% (+0.3) | 2.3% (+0.0) | 1.3% (-0.3) | 0.35 (0.10 to 1.27) | 0.29 (0.09 to 1.09) |
+| 4-bit KIVI-style | 1.0% (-0.3) | 2.7% (+0.7) | 2.7% (-0.7) | not defined* | not defined* |
+| 2-bit KIVI-style | 2.7% (+0.7) | 14.7% (-2.3) | 13.0% (+1.3) | 1.94 (0.93 to 4.87) | 1.49 (0.68 to 4.45) |
+| 4-bit per token | 24.3% (-7.7) | 56.0% (-23.3) | 35.3% (-0.7) | 1.99 (1.34 to 3.03) | 0.50 (0.31 to 0.78) |
+| 3-bit per token | 59.0% (-37.3) | 71.7% (-26.7) | 76.0% (-8.0) | 1.17 (0.83 to 1.68) | 1.12 (0.75 to 1.72) |
+| 2-bit per token | 71.3% (-46.7) | 73.3% (-25.7) | 72.7% (-11.0) | 1.15 (0.82 to 1.65) | 1.16 (0.75 to 1.82) |
+
+\* No English answer changed once the letter habit is removed, so there is nothing to compare against.
+
 #### A model that does not read Urdu: Qwen2.5-0.5B
 
 ![Changed answers before and after removing the letter habit, and odds at equal margin](assets/kv_cache_qwen2.5-0.5b.png)
 
-**5. At first sight, the cache spares Urdu.** A 4-bit cache with one scale per token changes 41.3% of the English answers (accuracy 46.3% to 37.0%, McNemar p = 0.002) but only 12.3% of the Urdu-script answers and 29.0% of the Roman Urdu ones.
+**8. At first sight, the cache spares Urdu.** A 4-bit cache with one scale per token changes 41.3% of the English answers (accuracy 46.3% to 37.0%, McNemar p = 0.002) but only 12.3% of the Urdu-script answers and 29.0% of the Roman Urdu ones.
 
-**6. That is because this model does not read Urdu.** It answers "A" to 96% of the Urdu-script questions and 88% of the Roman Urdu ones (33% in English), and it scores 20.0% and 22.3%, at or below the 25% chance level. Taking the passage out of the prompt cuts its English accuracy from 46.3% to 30.0% but leaves Urdu where it was (20.0% to 19.7% in Urdu script, 22.3% to 22.0% in Roman Urdu). An answer that is "A" whatever the question says leaves a noisy cache little to change.
+**9. That is because this model does not read Urdu.** It answers "A" to 96% of the Urdu-script questions and 88% of the Roman Urdu ones (33% in English), and it scores 20.0% and 22.3%, at or below the 25% chance level. Taking the passage out of the prompt cuts its English accuracy from 46.3% to 30.0% but leaves Urdu where it was (20.0% to 19.7% in Urdu script, 22.3% to 22.0% in Roman Urdu). An answer that is "A" whatever the question says leaves a noisy cache little to change.
 
-**7. Without that habit, Urdu answers change more often.** Dividing each letter's probability by its average for that language and setting (leaving the question itself out of the average) spreads the answers over all four letters. Then an 8-bit cache changes 2.7% of the English answers, 9.3% of the Urdu-script answers and 12.3% of the Roman Urdu ones, and a 2-bit KIVI-style cache 21.3%, 39.7% and 34.7%.
+**10. Without that habit, Urdu answers change more often.** Dividing each letter's probability by its average for that language and setting (leaving the question itself out of the average) spreads the answers over all four letters. Then an 8-bit cache changes 2.7% of the English answers, 9.3% of the Urdu-script answers and 12.3% of the Roman Urdu ones, and a 2-bit KIVI-style cache 21.3%, 39.7% and 34.7%.
 
-**8. At the same margin, the gap goes away.** Without the habit, the model is barely decided in Urdu: its chosen letter leads the next one by a median of 0.04 in Urdu script and 0.035 in Roman Urdu, against 0.16 in English. Comparing questions within five bins of this margin, no setting gives Urdu answers higher odds of changing than English ones (odds ratios 0.54 to 1.16, and no interval lies wholly above 1), although at 8 bits and 4-bit KIVI-style, where few answers change, the intervals are wide. For this model, Urdu answers are more fragile only because the model is less sure of them. This is the confidence check that Part 1 left open, done here for the cache.
+**11. At the same margin, the gap goes away.** Without the habit, the model is barely decided in Urdu: its chosen letter leads the next one by a median of 0.04 in Urdu script and 0.035 in Roman Urdu, against 0.16 in English. Comparing questions within five bins of this margin, no setting gives Urdu answers higher odds of changing than English ones (odds ratios 0.54 to 1.16, and no interval lies wholly above 1), although at 8 bits and 4-bit KIVI-style, where few answers change, the intervals are wide. For this model, Urdu answers are more fragile only because the model is less sure of them. This is the confidence check that Part 1 left open, done here for the cache.
 
-**9. Here too, per-channel keys make 4 bits almost free.** The 4-bit KIVI-style cache changes 1.7% to 7.3% of the answers (after removing the habit) and moves accuracy by less than half a point in every language, while the 4-bit cache with one scale per token changes 40.0% to 54.7%.
+**12. Here too, per-channel keys make 4 bits almost free.** The 4-bit KIVI-style cache changes 1.7% to 7.3% of the answers (after removing the habit) and moves accuracy by less than half a point in every language, while the 4-bit cache with one scale per token changes 40.0% to 54.7%.
 
 Answers changed as the model gives them / after removing the letter habit, and the odds of a changed answer in Urdu against English at equal margin (95% bootstrap interval over questions):
 
@@ -102,14 +125,12 @@ Answers changed as the model gives them / after removing the letter habit, and t
 | 3-bit per token | 58.3% / 60.3% | 24.3% / 63.7% | 38.7% / 62.7% | 0.84 (0.56 to 1.29) | 0.80 (0.53 to 1.18) |
 | 2-bit per token | 72.7% / 75.3% | 21.0% / 70.0% | 44.0% / 75.7% | 0.83 (0.52 to 1.32) | 0.89 (0.57 to 1.37) |
 
-**What this means.** For Urdu, an 8-bit cache or a 4-bit KIVI-style cache kept the answers in these tests. A 2-bit cache changed three times as many Urdu answers as English ones without showing in accuracy, so accuracy alone cannot certify it, and one scale per token at 4 bits or below is not usable in any language. And a low-bit cache can look harmless in a language only because the model is not reading that language: before calling a setting safe for Urdu, check that the model answers Urdu questions above chance, and compare answers at equal confidence. Numbers: [`results/kv/`](results/kv) (`kv/analyze.py`, `kv/analyze_passage.py`, `kv/analyze_calibrated.py`; figures: `kv/plot_kv_margin.py`, `kv/plot_kv_habit.py`).
-
-**Running now:** the same questions on Qwen3-1.7B-Base, in 16 bits on CPU.
+**What this means.** For Urdu, an 8-bit cache or a 4-bit KIVI-style cache kept the answers in both models that read Urdu. A 2-bit cache changed three to five times as many Urdu answers as English ones without showing in accuracy, so accuracy alone cannot certify it. One scale per token at 4 bits or below should not be used, and on Qwen3-1.7B it cost Urdu script three times the accuracy it cost English. And a low-bit cache can look harmless in a language only because the model is not reading that language: before calling a setting safe for Urdu, check that the model answers Urdu questions above chance, and compare answers at equal confidence. Numbers: [`results/kv/`](results/kv) (`kv/analyze.py`, `kv/analyze_passage.py`, `kv/analyze_calibrated.py`; figures: `kv/plot_kv_margin.py`, `kv/plot_kv_habit.py`).
 
 ## Limitations
 
 - Both models are far less accurate in Urdu, and Roman Urdu on the 1.5B model is close to the 25% chance level. Less confident answers flip more easily, so part of the gap may come from lower confidence rather than from Urdu itself. Part 1 kept only totals per format, so this needs a rerun with answers saved per question; for the KV cache, Part 2 makes the comparison at equal margin.
-- The KV-cache results come from two small models of one family, one of which barely reads Urdu (its Urdu answers after removing the letter habit are close to guesses, 28.7% correct in both forms). The 1.5B model ran in 16-bit and the 0.5B model in 32-bit arithmetic, and the 1.5B model reads Urdu-script passages far more than Roman Urdu ones (accuracy without the passage falls by about 19 and 4 points).
+- The KV-cache results come from three small models of one family (two Qwen generations), one of which barely reads Urdu (its Urdu answers after removing the letter habit are close to guesses, 28.7% correct in both forms). The 1.5B model ran in 16-bit and the 0.5B model in 32-bit arithmetic, and the 1.5B model reads Urdu-script passages far more than Roman Urdu ones (accuracy without the passage falls by about 19 and 4 points).
 - HQQ did not run: the installed transformers version (v5) reports that HQQ "is not available yet" through its quantization config. The results cover the three bitsandbytes formats only.
 - Two small models and one prompt format; the 7B model needs a GPU with more than 39 GB.
 

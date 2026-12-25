@@ -11,7 +11,7 @@ Results are appended to a JSONL file one item at a time, so an interrupted run r
 stopped. Run: python kv/kv_urdu.py --model Qwen/Qwen2.5-0.5B --n 300 --out results/kv/qwen2.5-0.5b_kv.jsonl
 (add --dtype bfloat16 for 16-bit weights and activations, as serving systems run larger models)
 """
-import argparse, copy, json, math, os, random, time
+import argparse, copy, ctypes, gc, json, math, os, random, time
 
 import torch
 import torch.nn.functional as F
@@ -169,6 +169,13 @@ def main():
                        'correct': int(r['correct_answer_num']) - 1, 'res': res}
                 f.write(json.dumps(rec) + '\n'); f.flush()
                 count += 1
+                del cache, res
+                gc.collect()
+                if count % 10 == 0:
+                    try:   # hand freed memory back to the system, so long runs do not creep up in memory
+                        ctypes.CDLL('libc.so.6').malloc_trim(0)
+                    except OSError:
+                        pass
                 if count % 20 == 0:
                     el = time.time() - t0
                     print(f'{count} done in {el / 60:.1f} min ({el / count:.1f} s per item)', flush=True)

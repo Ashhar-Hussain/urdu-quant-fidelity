@@ -138,12 +138,18 @@ def main():
             dl, dh = sorted(b[0] for b in boots)[int(0.025 * a.boot)], sorted(b[0] for b in boots)[int(0.975 * a.boot)]
             ors = sorted(b[1] for b in boots)
             ol, oh = ors[int(0.025 * a.boot)], ors[int(0.975 * a.boot)]
+            # no changed English answer at all: the odds ratio is not defined
+            orr, ol, oh = [x if math.isfinite(x) else None for x in (orr, ol, oh)]
+            if orr is None:
+                ol = oh = None
             summary["languages"][lg]["configs"][cfg].update(
                 {"diff_vs_english": diff, "diff_ci": [dl, dh], "mh_or_margin_matched": orr, "mh_or_ci": [ol, oh]})
             su = summary["languages"][lg]["configs"][cfg]
             print(f"   {cfg:6s} changed answers {summary['languages']['eng_Latn']['configs'][cfg]['flips_calibrated']:6.1%} English, "
                   f"{su['flips_calibrated']:6.1%} {name}  (raw {summary['languages']['eng_Latn']['configs'][cfg]['flips_raw']:.1%} / {su['flips_raw']:.1%})  "
-                  f"difference {diff:+.1%} [{dl:+.1%}, {dh:+.1%}]   margin-matched odds ratio {orr:.2f} [{ol:.2f}, {oh:.2f}]")
+                  f"difference {diff:+.1%} [{dl:+.1%}, {dh:+.1%}]   margin-matched odds ratio "
+                  + (f"{orr:.2f} [{ol:.2f}, {oh:.2f}]" if orr is not None and ol is not None and oh is not None
+                     else "not defined (no English answer changed)" if orr is None else f"{orr:.2f} [interval not defined]"))
     if a.out:
         with open(a.out, "w") as f:
             json.dump(summary, f, indent=1)
