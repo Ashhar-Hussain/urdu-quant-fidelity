@@ -106,8 +106,9 @@ def main():
             f_cal = [int(x != y) for x, y in zip(pred_fp[lg], cal_q)]
             flips[lg][cfg] = f_cal
             acc_q = sum(p == g for p, g in zip(cal_q, gold[lg])) / len(common)
+            acc_q_raw = sum(p == g for p, g in zip(raw_q, gold[lg])) / len(common)
             s["configs"][cfg] = {"flips_raw": sum(f_raw) / len(common), "flips_calibrated": sum(f_cal) / len(common),
-                                 "acc_calibrated": acc_q}
+                                 "acc_raw": acc_q_raw, "acc_calibrated": acc_q}
         summary["languages"][lg] = s
 
     rng = random.Random(0)

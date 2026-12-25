@@ -1,0 +1,17 @@
+{
+ "eng_Latn": {
+  "key_range_over_typical": 16.460570812225342,
+  "value_range_over_typical": 10.188604831695557,
+  "largest_key_in_shared_channel": 0.7950486987829208
+ },
+ "urd_Arab": {
+  "key_range_over_typical": 16.548274517059326,
+  "value_range_over_typical": 9.883081674575806,
+  "largest_key_in_shared_channel": 0.771744430065155
+ },
+ "urd_Latn": {
+  "key_range_over_typical": 16.17455530166626,
+  "value_range_over_typical": 10.07048487663269,
+  "largest_key_in_shared_channel": 0.7707973122596741
+ }
+}
