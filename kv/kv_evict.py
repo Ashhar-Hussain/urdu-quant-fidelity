@@ -127,27 +127,28 @@ def main():
                 p4 = F.softmax(fp_logits[letters], -1)
                 res = {'fp': {'pred': int(p4.argmax()), 'p4': [round(float(v), 5) for v in p4],
                               'top1': int(fp_logp.argmax())}}
-                variants = {}
-                for cname, (kind, b) in EVICT.items():
-                    k = budget_of(b, t)
-                    if kind == 'stream':
-                        keep = keep_stream(t, k)
-                        layers = [(kk[:, :, keep], vv[:, :, keep]) for kk, vv in full]
-                    else:
-                        layers = []
-                        for (kk, vv), a in zip(full, attns):
-                            sel = keep_snap(a, k, group)
-                            if sel is None:
-                                layers.append((kk, vv))
-                            else:
-                                g = sel[None, :, :, None].expand(1, -1, -1, kk.shape[-1])
-                                layers.append((kk.gather(2, g), vv.gather(2, g)))
-                    variants[cname] = (layers, min(k, t))
-                for cname in QCOMP:
-                    cfg = QUANT[cname]
-                    variants[cname] = ([(quantize_tensor(kk, cfg['k'], cfg), quantize_tensor(vv, cfg['v'], cfg))
-                                        for kk, vv in full], t)
-                for cname, (layers, kept) in variants.items():
+                def variants():
+                    """Each reduced cache in turn, so only one is held in memory at a time."""
+                    for cname, (kind, b) in EVICT.items():
+                        k = budget_of(b, t)
+                        if kind == 'stream':
+                            keep = keep_stream(t, k)
+                            layers = [(kk[:, :, keep], vv[:, :, keep]) for kk, vv in full]
+                        else:
+                            layers = []
+                            for (kk, vv), a in zip(full, attns):
+                                sel = keep_snap(a, k, group)
+                                if sel is None:
+                                    layers.append((kk, vv))
+                                else:
+                                    g = sel[None, :, :, None].expand(1, -1, -1, kk.shape[-1])
+                                    layers.append((kk.gather(2, g), vv.gather(2, g)))
+                        yield cname, layers, min(k, t)
+                    for cname in QCOMP:
+                        cfg = QUANT[cname]
+                        yield cname, [(quantize_tensor(kk, cfg['k'], cfg), quantize_tensor(vv, cfg['v'], cfg))
+                                      for kk, vv in full], t
+                for cname, layers, kept in variants():
                     logits = logits_from(model, head_w, last, layers, t)
                     logp = F.log_softmax(logits, -1)
                     q4 = F.softmax(logits[letters], -1)
@@ -160,9 +161,9 @@ def main():
                        'correct': int(r['correct_answer_num']) - 1, 'res': res}
                 f.write(json.dumps(rec) + '\n'); f.flush()
                 count += 1
-                del full, attns, variants, res
+                del full, attns, res, layers
                 gc.collect()
-                if count % 10 == 0:
+                if True:   # every item: hand freed memory back, so the model's weights stay in the page cache
                     try:
                         ctypes.CDLL('libc.so.6').malloc_trim(0)
                     except OSError:

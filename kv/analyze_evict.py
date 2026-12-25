@@ -1,5 +1,6 @@
-"""Summarise kv_evict.py: changed answers, accuracy, share of the cache kept and KL divergence, per language,
-then the equal-margin comparison of Urdu against English from analyze_calibrated.py.
+"""Summarise kv_evict.py: changed answers, accuracy, share of the cache kept, memory and KL divergence, per language;
+paired tests of which setting changes more answers on the same questions; then the equal-margin comparison of Urdu
+against English from analyze_calibrated.py.
 
 python kv/analyze_evict.py results/kv/<model>_evict.jsonl --out results/kv/<model>_evict_summary.json
 """
@@ -14,6 +15,21 @@ import analyze_calibrated as ac  # noqa: E402
 
 LANGS = [("eng_Latn", "English"), ("urd_Arab", "Urdu script"), ("urd_Latn", "Roman Urdu")]
 CFGS = ["stream_p25", "snap_p25", "stream_t128", "snap_t128", "kivi4", "kivi2"]
+# pairs of settings compared on the same questions: which one changes more answers?
+PAIRS = [("snap_p25", "kivi2"), ("stream_p25", "kivi2"), ("snap_t128", "kivi2"), ("stream_t128", "kivi2"),
+         ("snap_p25", "stream_p25"), ("snap_t128", "stream_t128")]
+
+
+def memory_share(cfg, r):
+    """Cache memory against a 16-bit cache. Eviction: share of tokens kept. KIVI-style (kv_urdu.CONFIGS): every
+    group of 32 values stores a 16-bit scale and a 16-bit minimum (1 extra bit per value), and the latest 32 tokens
+    stay at 16 bits."""
+    t = r["n_tokens"] - 1
+    if cfg.startswith("kivi"):
+        bits = int(cfg[4:])
+        recent = min(32, t)
+        return ((t - recent) * (bits + 1) + recent * 16) / (t * 16)
+    return r["res"][cfg]["kept_share"]
 
 
 def mcnemar_exact(b, c):
@@ -48,11 +64,20 @@ def main():
             b = sum(x == g and y != g for x, y, g in zip(fp, pr, gold))
             c = sum(x != g and y == g for x, y, g in zip(fp, pr, gold))
             kept = sum(r["res"][cfg]["kept_share"] for r in rows) / len(rows)
+            mem = sum(memory_share(cfg, r) for r in rows) / len(rows)
             kl = sum(r["res"][cfg]["kl"] for r in rows) / len(rows)
             s["configs"][cfg] = {"flips": flips, "acc": acc, "acc_delta": acc - acc_fp, "mcnemar_p": mcnemar_exact(b, c),
-                                 "mean_kept_share": kept, "mean_kl": kl}
-            print(f"   {cfg:11s} kept {kept:6.1%} of tokens   changed {flips:6.1%}   accuracy {acc:.3f} ({acc - acc_fp:+.3f}, "
+                                 "mean_kept_share": kept, "mean_memory_share": mem, "mean_kl": kl}
+            print(f"   {cfg:11s} kept {kept:6.1%} of tokens, {mem:6.1%} of the memory   changed {flips:6.1%}   accuracy {acc:.3f} ({acc - acc_fp:+.3f}, "
                   f"p={mcnemar_exact(b, c):.3g})   KL {kl:.3f}")
+        changed = {cfg: [r["res"][cfg]["pred"] != x for r, x in zip(rows, fp)] for cfg in CFGS}
+        s["paired"] = {}
+        for x, y in PAIRS:
+            only_x = sum(u and not v for u, v in zip(changed[x], changed[y]))
+            only_y = sum(v and not u for u, v in zip(changed[x], changed[y]))
+            s["paired"][f"{x}_vs_{y}"] = {"changed_only_" + x: only_x, "changed_only_" + y: only_y,
+                                          "mcnemar_p": mcnemar_exact(only_x, only_y)}
+            print(f"   {x} against {y}: changed only by {x} {only_x}, only by {y} {only_y}, exact McNemar p={mcnemar_exact(only_x, only_y):.2g}")
         out["languages"][lg] = s
     # equal-margin odds ratios of Urdu against English (letter habit removed), reusing analyze_calibrated
     ac.CFGS = CFGS

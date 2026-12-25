@@ -127,6 +127,51 @@ Answers changed as the model gives them / after removing the letter habit, and t
 
 **What this means.** For Urdu, an 8-bit cache or a 4-bit KIVI-style cache kept the answers in both models that read Urdu. A 2-bit cache changed three to five times as many Urdu answers as English ones without showing in accuracy, so accuracy alone cannot certify it. One scale per token at 4 bits or below should not be used, and on Qwen3-1.7B it cost Urdu script three times the accuracy it cost English. And a low-bit cache can look harmless in a language only because the model is not reading that language: before calling a setting safe for Urdu, check that the model answers Urdu questions above chance, and compare answers at equal confidence. Numbers: [`results/kv/`](results/kv) (`kv/analyze.py`, `kv/analyze_passage.py`, `kv/analyze_calibrated.py`; figures: `kv/plot_kv_margin.py`, `kv/plot_kv_habit.py`).
 
+### Dropping cached tokens instead of rounding them
+
+The other way to shrink a cache is to keep fewer tokens. StreamingLLM (Xiao et al., ICLR 2024) keeps the first few tokens and the most recent ones; SnapKV (Li et al., NeurIPS 2024) keeps the tokens that the end of the prompt attends to most. This is where Urdu's extra tokens could matter most, because a budget counted in tokens holds less of an Urdu passage.
+
+Method: the same 300 questions and the same read-out as above, with the reduced cache read by the last token at its true position. The tokens to keep are chosen once the whole prompt has been read, as SnapKV does, so the keys and values of the kept tokens were computed with the whole passage in view. Two ways to choose:
+
+- **first + recent** (StreamingLLM-style): the first 4 tokens and the most recent ones;
+- **by attention** (SnapKV-style): the last 16 tokens, plus the tokens those 16 attended to most (summed over them and over the query heads that share a key-value head, then max-pooled over 7 neighbouring positions), chosen separately in every layer and key-value head.
+
+Two budgets: a quarter of the prompt's tokens, the same share in every language (as H2O, Zhang et al., NeurIPS 2023, counts its budget), or 128 tokens, the same memory in every language (as StreamingLLM and SnapKV count theirs). Both are compared with 4-bit and 2-bit KIVI-style rounding, whose memory counts the 16-bit scale and minimum stored for every group of 32 values (one extra bit per value) and the latest 32 tokens kept in 16 bits. Choosing by attention needs the attention weights, which PyTorch's plain ("eager") attention code returns, so this is a separate run. The settings it shares with the first run changed about as many answers again: 2-bit KIVI-style changed 6.0%, 19.3% and 21.0% (first run: 6.0%, 19.0% and 17.3%) on Qwen2.5-1.5B, and 2.7%, 14.0% and 12.3% (2.7%, 14.7% and 13.0%) on Qwen3-1.7B.
+
+![Answers changed when cached tokens are dropped or rounded, and odds at equal margin, for Qwen2.5-1.5B](assets/kv_evict_qwen2.5-1.5b.png)
+
+![The same for Qwen3-1.7B-Base](assets/kv_evict_qwen3-1.7b-base.png)
+
+**13. For Urdu script, dropping tokens chosen by attention changed fewer answers than rounding them to 2 bits at the same memory.** Keeping a quarter of the cache by attention changed 6.0% of the Urdu-script answers on Qwen2.5-1.5B and 9.0% on Qwen3-1.7B, against 19.3% and 14.0% for 2-bit KIVI-style rounding, which also takes 25% of the memory (same questions, exact McNemar p < 0.001 and p = 0.04). Keeping 128 tokens by attention, 30% of the memory, changed 6.0% on both models (p < 0.001 against 2-bit rounding on both). For Roman Urdu the two models disagree at a quarter (9.0% against 21.0%, but 13.7% against 12.3%).
+
+**14. English loses most when a quarter is kept.** A quarter of an English cache is 39 tokens on average, against 113 in Urdu script, because the same passage costs three times as many tokens. Keeping a quarter changed 7.3% to 18.7% of the English answers and cost 1.7 to 4.3 points of accuracy (Qwen3-1.7B, first + recent: 75.3% to 72.0%, McNemar p = 0.03), against 2.7% to 6.0% for 2-bit rounding (which takes 36% of the memory in English: its 32 recent tokens in 16 bits are a larger part of a short prompt). With so few tokens, choosing by attention did worse in English than keeping the most recent ones, on both models (18.7% against 8.7%, p < 0.001; 14.7% against 7.3%, p = 0.001).
+
+**15. Equal share or equal memory decides which language looks fragile.** With a quarter of the cache kept, Urdu answers were less likely to change than English ones at the same margin: odds ratios 0.12 to 0.60, and seven of the eight intervals lie below 1. With 128 tokens for every language, which is the same memory, English keeps 82% of its cache and changes 0.7% to 1.3% of its answers, while Urdu script keeps 30% and changes 6.0% to 10.3%, and Roman Urdu keeps 43% and changes 5.7% to 7.3%. At the same margin all eight odds ratios are above 1 (1.95 to 21.3) and five intervals start above 1, but only 1 to 4 of the 300 English answers changed, so no interval has an upper end.
+
+Answers changed (accuracy change in points), the memory of each cache against a 16-bit cache, and the odds of a changed answer in Urdu against English at equal margin (95% bootstrap interval over questions):
+
+| Qwen2.5-1.5B | Memory (English / Urdu script / Roman Urdu) | English | Urdu script | Roman Urdu | Odds ratio, Urdu script | Odds ratio, Roman Urdu |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4-bit KIVI-style | 46% / 36% / 39% | 0.3% (+0.3) | 3.7% (+1.0) | 3.0% (+0.0) | 0.98 (0.35 to 4.27) | 0.53 (0.17 to 2.63) |
+| 2-bit KIVI-style | 36% / 25% / 27% | 6.0% (+1.0) | 19.3% (-1.7) | 21.0% (-1.0) | 1.05 (0.58 to 1.99) | 0.87 (0.49 to 1.70) |
+| Keep 25%: first + recent | 25% / 25% / 25% | 8.7% (-1.7) | 10.7% (+1.3) | 14.0% (+0.3) | 0.23 (0.10 to 0.43) | 0.60 (0.35 to 1.07) |
+| Keep 25%: by attention | 25% / 25% / 25% | 18.7% (-4.3) | 6.0% (+1.0) | 9.0% (-2.0) | 0.12 (0.05 to 0.26) | 0.44 (0.26 to 0.76) |
+| Keep 128 tokens: first + recent | 82% / 30% / 43% | 0.7% (+0.3) | 8.7% (+1.0) | 7.3% (-1.3) | 2.12 (0.70 to no upper end) | 3.13 (1.08 to no upper end) |
+| Keep 128 tokens: by attention | 82% / 30% / 43% | 1.0% (+0.7) | 6.0% (+1.0) | 7.0% (-2.0) | 1.95 (0.57 to no upper end) | 2.98 (1.01 to no upper end) |
+
+| Qwen3-1.7B-Base | Memory (English / Urdu script / Roman Urdu) | English | Urdu script | Roman Urdu | Odds ratio, Urdu script | Odds ratio, Roman Urdu |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4-bit KIVI-style | 46% / 36% / 39% | 1.7% (+0.3) | 2.7% (+0.7) | 2.7% (+0.3) | 6.00 (1.23 to no upper end) | 3.05 (0.60 to no upper end) |
+| 2-bit KIVI-style | 36% / 25% / 27% | 2.7% (+0.7) | 14.0% (-1.0) | 12.3% (+3.0) | 1.41 (0.70 to 3.23) | 1.07 (0.50 to 2.65) |
+| Keep 25%: first + recent | 25% / 25% / 25% | 7.3% (-3.3) | 10.3% (+1.3) | 10.7% (+1.0) | 0.50 (0.28 to 0.93) | 0.30 (0.15 to 0.61) |
+| Keep 25%: by attention | 25% / 25% / 25% | 14.7% (-3.7) | 9.0% (+1.3) | 13.7% (+1.0) | 0.31 (0.16 to 0.54) | 0.31 (0.18 to 0.53) |
+| Keep 128 tokens: first + recent | 82% / 30% / 43% | 1.3% (+0.3) | 10.3% (+1.3) | 5.7% (+0.3) | 21.27 (5.35 to no upper end) | 6.51 (1.55 to no upper end) |
+| Keep 128 tokens: by attention | 82% / 30% / 43% | 1.0% (+1.0) | 6.0% (+1.3) | 6.3% (+0.0) | 3.08 (1.12 to no upper end) | 2.29 (0.77 to no upper end) |
+
+Unquantized accuracy in this run: Qwen2.5-1.5B 69.3%, 40.7% and 33.0%; Qwen3-1.7B-Base 75.3%, 52.3% and 32.7%. Where only one or a few English answers changed (4-bit KIVI-style and 128 tokens), the odds ratios rest on very few questions and move a lot between runs: the first run had no English change at all for 4-bit KIVI-style on Qwen3-1.7B once the letter habit was removed.
+
+**What this means for dropping tokens.** Whether dropping tokens looks safe for Urdu depends on how the budget is counted. As a share of the prompt, Urdu gets about three times as many tokens as English, and its answers change less. Counted in tokens (and a cached token costs the same memory in every language), the same budget holds a third of an Urdu-script passage, and Urdu answers changed for 6% to 10% of the questions against about 1% in English. A comparison of eviction across languages should say which budget it used, and a budget in tokens should be checked in the language that needs the most tokens. At the same memory, keeping the tokens chosen by attention disturbed Urdu-script answers less than rounding the cache to 2 bits, and 4-bit KIVI-style rounding, at 36% to 39% of the memory, changed the fewest (2.7% to 3.7%). Numbers: [`results/kv/`](results/kv) (`kv/kv_evict.py`, `kv/analyze_evict.py`; figures: `kv/plot_kv_evict.py`).
+
 ## Prior work
 
 - **Flips.** Dutta et al. ([Accuracy is Not All You Need](https://arxiv.org/abs/2407.09141), NeurIPS 2024) showed that compressed LLMs can keep benchmark accuracy within about 2 points while changing many more answers, and proposed flips and KL divergence as distance metrics. Both parts here use the same idea, measured separately for each language.
@@ -135,12 +180,13 @@ Answers changed as the model gives them / after removing the letter habit, and t
 - **KV-cache eviction and languages.** Simbalista ([A Multilingual Audit of Numeric Retrieval Failures Under KV-Cache Eviction](https://neurips.cc/virtual/2026/173796), NeurIPS 2026 Workshop on Long-Context Foundation Models) audits KNorm, SnapKV and StreamingLLM on two 7-8B models in seven languages. Chen et al. ([The Pitfalls of KV Cache Compression](https://aclanthology.org/2026.acl-long.1926/), ACL 2026) show that eviction can make a model drop some instructions in multi-instruction prompts.
 - **Token cost.** Petrov et al. (NeurIPS 2023) and Ahia et al. (EMNLP 2023) showed that tokenizers charge some languages several times more tokens for the same text. The token counts in Part 2 measure this for Urdu script and Roman Urdu, and turn it into cache memory.
 
-What is different here: one set of questions in English, Urdu script and Roman Urdu; answer-level changes for both the weights and the cache; and checks that separate a language effect from lower confidence and from a habit of answering one letter (comparison at equal margin, the same questions without the passage, and calibrated letter probabilities).
+What is different here: one set of questions in English, Urdu script and Roman Urdu; answer-level changes for both the weights and the cache; dropping cached tokens compared with rounding them, at an equal share of the prompt and at equal memory; and checks that separate a language effect from lower confidence and from a habit of answering one letter (comparison at equal margin, the same questions without the passage, and calibrated letter probabilities).
 
 ## Limitations
 
 - Both models are far less accurate in Urdu, and Roman Urdu on the 1.5B model is close to the 25% chance level. Less confident answers flip more easily, so part of the gap may come from lower confidence rather than from Urdu itself. Part 1 kept only totals per format, so this needs a rerun with answers saved per question; for the KV cache, Part 2 makes the comparison at equal margin.
 - The KV-cache results come from three small models of one family (two Qwen generations), one of which barely reads Urdu (its Urdu answers after removing the letter habit are close to guesses, 28.7% correct in both forms). The 1.5B model ran in 16-bit and the 0.5B model in 32-bit arithmetic, and the 1.5B model reads Urdu-script passages far more than Roman Urdu ones (accuracy without the passage falls by about 19 and 4 points).
+- Dropping tokens was tested once per question, right after the prompt, with the question at its end, so the attention-based choice knew what would be asked. A cache shortened for one question and reused for a follow-up, or shortened step by step during a long answer, could lose more.
 - HQQ did not run: the installed transformers version (v5) reports that HQQ "is not available yet" through its quantization config. The results cover the three bitsandbytes formats only.
 - Two small models and one prompt format; the 7B model needs a GPU with more than 39 GB.
 
@@ -154,6 +200,10 @@ Part 2 runs on an ordinary CPU (`pip install torch transformers datasets matplot
 python kv/kv_urdu.py --model Qwen/Qwen2.5-0.5B --n 300 --out results/kv/qwen2.5-0.5b_kv.jsonl
 python kv/passage_check.py --model Qwen/Qwen2.5-0.5B --n 300 --out results/kv/qwen2.5-0.5b_nopassage.jsonl
 python kv/analyze_calibrated.py results/kv/qwen2.5-0.5b_kv.jsonl --out results/kv/qwen2.5-0.5b_calibrated_summary.json
+
+# dropping tokens against rounding them (16-bit model; eager attention returns the attention weights)
+python kv/kv_evict.py --model Qwen/Qwen2.5-1.5B --dtype bfloat16 --n 300 --out results/kv/qwen2.5-1.5b_evict.jsonl
+python kv/analyze_evict.py results/kv/qwen2.5-1.5b_evict.jsonl --out results/kv/qwen2.5-1.5b_evict_summary.json
 ```
 
 ## Related studies
